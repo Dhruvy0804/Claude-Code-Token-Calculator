@@ -1,0 +1,64 @@
+{
+  "name": "claude-code-token-optimizer",
+  "displayName": "Claude Code Token Optimizer",
+  "description": "Track Claude Code token usage and estimated cost per model and per prompt for the current folder.",
+  "version": "0.1.5",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "claudeTokenOptimizer",
+          "title": "Token Optimizer",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "claudeTokenOptimizer": [
+        {
+          "type": "webview",
+          "id": "claudeTokenOptimizer.dashboard",
+          "name": "Usage & Cost"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "claudeTokenOptimizer.refresh",
+        "title": "Claude Token Optimizer: Refresh"
+      }
+    ],
+    "configuration": {
+      "title": "Claude Code Token Optimizer",
+      "properties": {
+        "claudeTokenOptimizer.projectsPath": {
+          "type": "string",
+          "default": "",
+          "description": "Override the path to ~/.claude/projects. Leave empty to auto-detect."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.4.0"
+  }
+}
