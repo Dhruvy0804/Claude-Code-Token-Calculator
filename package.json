@@ -1,10 +1,14 @@
 {
   "name": "claude-code-token-optimizer",
-  "displayName": "Claude Code Token Optimizer",
-  "description": "Track Claude Code token usage and estimated cost per model and per prompt for the current folder.",
-  "version": "0.1.5",
+  "displayName": "Token Usage Tracker (Claude Code & Codex)",
+  "description": "Track Claude Code and Codex token usage per model and per prompt for the current folder.",
+  "version": "0.2.2",
   "publisher": "local",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dhruvy0804/Claude-Code-Token-Calculator.git"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -20,7 +24,7 @@
       "activitybar": [
         {
           "id": "claudeTokenOptimizer",
-          "title": "Token Optimizer",
+          "title": "Token Usage Tracker",
           "icon": "media/icon.svg"
         }
       ]
@@ -30,14 +34,18 @@
         {
           "type": "webview",
           "id": "claudeTokenOptimizer.dashboard",
-          "name": "Usage & Cost"
+          "name": "Token Usage"
         }
       ]
     },
     "commands": [
       {
         "command": "claudeTokenOptimizer.refresh",
-        "title": "Claude Token Optimizer: Refresh"
+        "title": "Token Usage Tracker: Refresh"
+      },
+      {
+        "command": "claudeTokenOptimizer.toggleSource",
+        "title": "Token Usage Tracker: Toggle Claude Code / Codex"
       }
     ],
     "configuration": {

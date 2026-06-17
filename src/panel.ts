@@ -16,6 +16,12 @@ function totalTokens(u: { input: number; output: number; cacheRead: number; cach
   return u.input + u.output + u.cacheRead + u.cacheCreation;
 }
 
+function tabs(active: "claude" | "codex"): string {
+  const t = (id: string, label: string) =>
+    `<button class="tab ${active === id ? "active" : ""}" data-source="${id}">${label}</button>`;
+  return `<div class="tabs">${t("claude", "Claude Code")}${t("codex", "Codex")}</div>`;
+}
+
 function modelRows(models: ModelStat[]): string {
   if (!models.length) return `<tr><td colspan="6" class="empty">No usage yet.</td></tr>`;
   return models
@@ -32,8 +38,9 @@ function modelRows(models: ModelStat[]): string {
     .join("");
 }
 
-function promptRows(prompts: PromptStat[]): string {
-  if (!prompts.length) return `<tr><td colspan="4" class="empty">No prompts yet.</td></tr>`;
+function promptRows(prompts: PromptStat[], firstColLabel: string): string {
+  if (!prompts.length)
+    return `<tr><td colspan="4" class="empty">No ${firstColLabel.toLowerCase()}s yet.</td></tr>`;
   return prompts
     .map((p) => {
       return `<tr>
@@ -49,16 +56,21 @@ function promptRows(prompts: PromptStat[]): string {
 }
 
 export function renderHtml(report: Report): string {
+  const source = report.source === "codex" ? "codex" : "claude";
+  const toolName = source === "codex" ? "Codex" : "Claude Code";
+  // Codex logs cumulative usage per session, not per prompt.
+  const rowNoun = source === "codex" ? "Session" : "Prompt";
+  const callsNoun = source === "codex" ? "Turns" : "Calls";
+
   if (!report.found) {
     return `<!DOCTYPE html><html><head><meta charset="utf-8">${styles()}</head>
       <body>
+        ${tabs(source)}
         <div class="notice">
-          <h3>No Claude Code transcripts found</h3>
-          <p>This folder has no recorded Claude Code sessions yet, or the transcripts
-          live somewhere else.</p>
-          <p>Open this folder in Claude Code and run a prompt, then hit refresh.
-          You can also set <code>claudeTokenOptimizer.projectsPath</code> if your
-          <code>~/.claude/projects</code> is in a non-standard location.</p>
+          <h3>No ${esc(toolName)} usage found</h3>
+          <p>This folder has no recorded ${esc(toolName)} sessions yet, or the logs
+          live somewhere else. Open this folder in ${esc(toolName)}, run a prompt,
+          then refresh.</p>
           <button class="refresh-btn">Refresh</button>
         </div>
         ${script()}
@@ -70,9 +82,10 @@ export function renderHtml(report: Report): string {
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8">${styles()}</head>
     <body>
+      ${tabs(source)}
       <div class="header">
         <div class="totaltokens">${fmtNum(total)}</div>
-        <div class="sub">total tokens · ${fmtNum(t.messages)} model calls · ${
+        <div class="sub">total ${esc(toolName)} tokens · ${fmtNum(t.messages)} ${callsNoun.toLowerCase()} · ${
     report.sessions
   } session(s)</div>
         <button class="refresh-btn">↻ Refresh</button>
@@ -92,22 +105,22 @@ export function renderHtml(report: Report): string {
       <h2>By model</h2>
       <table>
         <thead><tr>
-          <th>Model</th><th class="num">Calls</th><th class="num">Input</th>
+          <th>Model</th><th class="num">${callsNoun}</th><th class="num">Input</th>
           <th class="num">Output</th><th class="num">Cache</th><th class="num">Total</th>
         </tr></thead>
         <tbody>${modelRows(report.byModel)}</tbody>
       </table>
 
-      <h2>By prompt <span class="hint">(most recent first)</span></h2>
+      <h2>By ${rowNoun.toLowerCase()} <span class="hint">(most recent first)</span></h2>
       <table>
         <thead><tr>
-          <th>Prompt</th><th class="num">Calls</th><th class="num">Model</th><th class="num">Tokens</th>
+          <th>${rowNoun}</th><th class="num">${callsNoun}</th><th class="num">Model</th><th class="num">Tokens</th>
         </tr></thead>
-        <tbody>${promptRows(report.byPrompt)}</tbody>
+        <tbody>${promptRows(report.byPrompt, rowNoun)}</tbody>
       </table>
 
       <div class="foot">
-        Tokens = input + output + cache read + cache write. Updated ${new Date(
+        Tokens = input + output + cache. Updated ${new Date(
           report.generatedAt
         ).toLocaleTimeString()}.
       </div>
@@ -119,12 +132,17 @@ function styles(): string {
   return `<style>
     body { font-family: var(--vscode-font-family); color: var(--vscode-foreground);
       padding: 10px; font-size: 12px; }
+    .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+    .tab { background: transparent; color: var(--vscode-foreground); border: none;
+      border-bottom: 2px solid transparent; padding: 5px 10px; cursor: pointer; opacity: 0.7; }
+    .tab.active { border-bottom-color: var(--vscode-focusBorder, #4ea1ff); opacity: 1; font-weight: 600; }
+    .tab:hover { opacity: 1; }
     .header { margin-bottom: 12px; }
     .totaltokens { font-size: 30px; font-weight: 700; color: var(--vscode-charts-blue, #4ea1ff); }
     .sub { color: var(--vscode-descriptionForeground); margin-bottom: 6px; }
-    button { background: var(--vscode-button-background); color: var(--vscode-button-foreground);
+    button.refresh-btn { background: var(--vscode-button-background); color: var(--vscode-button-foreground);
       border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; }
-    button:hover { background: var(--vscode-button-hoverBackground); }
+    button.refresh-btn:hover { background: var(--vscode-button-hoverBackground); }
     .cards { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
     .card { flex: 1; min-width: 70px; background: var(--vscode-editorWidget-background);
       border: 1px solid var(--vscode-widget-border, transparent); border-radius: 4px; padding: 6px 8px; }
@@ -153,8 +171,14 @@ function script(): string {
     const vscode = acquireVsCodeApi();
     document.addEventListener('click', function (e) {
       const target = e.target;
-      if (target && target.closest && target.closest('.refresh-btn')) {
+      if (!target || !target.closest) return;
+      if (target.closest('.refresh-btn')) {
         vscode.postMessage({ type: 'refresh' });
+        return;
+      }
+      const tab = target.closest('.tab');
+      if (tab) {
+        vscode.postMessage({ type: 'setSource', source: tab.getAttribute('data-source') });
       }
     });
   </script>`;

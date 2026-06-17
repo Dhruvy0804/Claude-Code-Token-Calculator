@@ -26,6 +26,7 @@ export interface Report {
   byPrompt: PromptStat[];
   sessions: number;
   generatedAt: string;
+  source?: "claude" | "codex";
 }
 
 function emptyUsage(): Usage {
@@ -150,6 +151,7 @@ export function buildReport(workspaceCwd: string, override?: string): Report {
       byPrompt: [],
       sessions: 0,
       generatedAt,
+      source: "claude",
     };
   }
 
@@ -167,6 +169,13 @@ export function buildReport(workspaceCwd: string, override?: string): Report {
   } catch {
     /* unreadable */
   }
+
+  // A single assistant turn (one API request) is written as multiple JSONL lines
+  // — one per content block (text, tool_use, thinking) — and the SAME usage block
+  // is repeated on each. Dedup by the API message id (`msg_…`) so each real
+  // response is counted exactly once. Also dedups messages replayed into a resumed
+  // session's file.
+  const seenMsgIds = new Set<string>();
 
   for (const file of files) {
     let content: string;
@@ -208,6 +217,12 @@ export function buildReport(workspaceCwd: string, override?: string): Report {
         // (e.g. "Prompt is too long", "No response requested"). They are not real
         // model calls and carry zero tokens — skip them entirely.
         if (model === "<synthetic>") continue;
+        // Count each unique API response once (see seenMsgIds note above).
+        const msgId: string = e.message.id ?? e.uuid ?? "";
+        if (msgId) {
+          if (seenMsgIds.has(msgId)) continue;
+          seenMsgIds.add(msgId);
+        }
         const u = usageFromMessage(e.message.usage);
         const cost = costForUsage(model, u);
 
@@ -260,5 +275,6 @@ export function buildReport(workspaceCwd: string, override?: string): Report {
     byPrompt: byPromptArr,
     sessions: files.length,
     generatedAt,
+    source: "claude",
   };
 }
